@@ -11,6 +11,7 @@
 | `ForkedExtensions/`                            | **冻结备份**（迁移前的 15 个独立 fork，含全部历史；不要再改） |
 | `ForkedExtensions-backup-2026-10-03.tar.gz`    | 迁移前的全量 tar 备份（752MB）                                |
 | `ForkPatches/`                                | 迁移用的 patch 存档（审计用，可删）                           |
+| `extensions.manifest` + `setup-mac.sh`        | sparse-checkout 扩展清单（唯一事实来源）+ 新 Mac 一键初始化脚本 |
 
 ## 分支说明
 
@@ -29,23 +30,17 @@ gh auth login
 
 # 2. 克隆（全量历史，约 18GB，可安全用任何 Git GUI 浏览）
 cd /Volumes/Dev/Code/raycast   # 或任意目录，保持兄弟布局
-git clone --sparse https://github.com/Caffeine19/extensions ExtensionsMods
+git clone --sparse -b my-mods-v2 https://github.com/Caffeine19/extensions ExtensionsMods
 cd ExtensionsMods
-git sparse-checkout set extensions/apple-photos extensions/cling extensions/easy-new-file \
-  extensions/hammerspoon extensions/imessage-2fa extensions/microsoft-edge extensions/notion \
-  extensions/obsidian extensions/open-with-app extensions/surge extensions/shottr \
-  extensions/spotify-player extensions/text-shortcuts extensions/visual-studio-code-recent-projects \
-  extensions/amphetamine extensions/defbro extensions/downloads-manager
-git remote add upstream https://github.com/raycast/extensions
-git checkout my-mods-v2
 
-# 3. apple-photos list-detail 变体（可选，与 Mac A 相同布局）
+# 3. 一键初始化：checkout my-mods-v2 → 按 extensions.manifest 设置 sparse-checkout →
+#    补 upstream remote → 逐个 npm install 并 timeout 15 npm run dev 注册进 Raycast
+./setup-mac.sh
+# npm run dev 启动后会把扩展导入 Raycast，几秒后超时退出即可；导入是持久的。
+# 脚本可重复执行；装依赖前确认 Node 版本满足各扩展 package.json 的 engines。
+
+# 4. apple-photos list-detail 变体（可选，与 Mac A 相同布局）
 git worktree add ../ExtensionsModsWorktrees/apple-photos-list-detail apl-list-detail
-
-# 4. 安装依赖并注册进 Raycast（每个扩展一次）
-for d in extensions/*; do (cd "$d" && npm install --no-audit --no-fund && timeout 15 npm run dev || true); done
-# npm run dev 启动后会把扩展导入 Raycast，几秒后 Ctrl-C 关掉即可；导入是持久的。
-# 注意：hammerspoon 的 .node-version 要求 Node v24，其余 v22。
 
 # 5. 删除 Raycast 里指向旧 ForkedExtensions 路径的 dev 扩展，避免重复条目
 ```
@@ -65,6 +60,7 @@ for d in extensions/*; do (cd "$d" && npm install --no-audit --no-fund && timeou
 git fetch upstream
 git merge upstream/main        # 在 my-mods 上
 git sparse-checkout add extensions/<扩展名>   # 关键：不加则目录不会检出到本地
+echo "extensions/<扩展名>" >> extensions.manifest   # 同步清单，另一台 Mac 靠它检出
 cd extensions/<扩展名> && npm install
 timeout 15 npm run dev || true # 注册进 Raycast，几秒后 Ctrl-C
 # 开发改动 → commit + push，之后进入日常同步循环
@@ -73,7 +69,7 @@ timeout 15 npm run dev || true # 注册进 Raycast，几秒后 Ctrl-C
 ### 情况 2：上游没有，从零新建
 
 1. Raycast 里新建扩展模板（或 `npx init-raycast` 脚手架），或手写 `package.json` + `src/`
-2. 目录放到 `extensions/<扩展名>/`，同时把它加进 sparse-checkout 名单
+2. 目录放到 `extensions/<扩展名>/`，写入 `extensions.manifest` 并执行 `git sparse-checkout add extensions/<扩展名>`
 3. `git add` + commit（作为新扩展提交）+ push
 4. `cd extensions/<扩展名> && npm install && npm run dev` 注册测试
 
@@ -84,8 +80,9 @@ git worktree add ../ExtensionsModsWorktrees/<名字> <分支名>
 # 在 worktree 里改，push 后按需合回 my-mods（同 apple-photos 变体）
 ```
 
-> sparse-checkout 名单新增目录后，另一台 Mac 拉取时同样需要执行
-> `git sparse-checkout add extensions/<扩展名>`，否则文件不会出现在工作目录。
+> 新增/删除扩展后，同步更新根目录 `extensions.manifest`（sparse-checkout 清单的唯一事实来源）。
+> 另一台 Mac `git pull` 后重跑 `./setup-mac.sh`（或手动 `git sparse-checkout add/remove extensions/<扩展名>`），
+> 否则文件不会出现在工作目录。
 
 ## 更新上游（raycast/extensions）
 

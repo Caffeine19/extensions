@@ -1,0 +1,19 @@
+# sparse-checkout 扩展清单 —— 两台 Mac 的唯一事实来源（scripts/setup-mac.sh 据此检出）。
+# 新增/删除扩展时更新本文件并 push；另一台 Mac 执行 git pull 后重跑 ./scripts/setup-mac.sh。
+extensions/amphetamine
+extensions/apple-photos
+extensions/cling
+extensions/defbro
+extensions/downloads-manager
+extensions/easy-new-file
+extensions/hammerspoon
+extensions/imessage-2fa
+extensions/microsoft-edge
+extensions/notion
+extensions/obsidian
+extensions/open-with-app
+extensions/shottr
+extensions/spotify-player
+extensions/surge
+extensions/text-shortcuts
+extensions/visual-studio-code-recent-projects

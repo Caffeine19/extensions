@@ -18,7 +18,7 @@ const getTabs = async (_profile?: string, query?: string) => {
   return tabs;
 };
 
-export function useTabSearch(query?: string): SearchResult<Tab> {
+export function useTabSearch(query?: string, enabled = true): SearchResult<Tab> {
   const [data, setData] = useState<Tab[]>([]);
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [errorView, setErrorView] = useState<ReactNode | undefined>();
@@ -32,12 +32,20 @@ export function useTabSearch(query?: string): SearchResult<Tab> {
   );
 
   useEffect(() => {
+    if (!enabled) {
+      setIsLoading(false);
+      return;
+    }
+    setIsLoading(true);
+    let cancelled = false;
     getTabs(profile, query)
       .then((tabs) => {
+        if (cancelled) return;
         setData(tabs);
         setIsLoading(false);
       })
       .catch((e) => {
+        if (cancelled) return;
         if (e.message === geNotInstalledMessage()) {
           setErrorView(<NotInstalledError />);
         } else {
@@ -45,7 +53,10 @@ export function useTabSearch(query?: string): SearchResult<Tab> {
         }
         setIsLoading(false);
       });
-  }, [query, profile]);
+    return () => {
+      cancelled = true;
+    };
+  }, [query, profile, enabled]);
 
   return { data, isLoading, errorView, revalidate };
 }

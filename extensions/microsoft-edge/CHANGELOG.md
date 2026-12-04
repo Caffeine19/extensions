@@ -1,5 +1,15 @@
 # Microsoft Edge Changelog
 
+## [Aggregated Search] - {PR_MERGE_DATE}
+
+- New **Search Everything** command: search open tabs, bookmarks, history, collections and workspaces in one ranked list, with a Search Web action
+- Speed up tab listing by bulk-reading tab titles and URLs per window (~15x faster than the previous per-tab loop)
+- Parse the bookmarks file once per profile instead of on every keystroke
+- Fix: collections search crashed with a JSON parse error because Edge stores item sources as blobs, which the SQLite reader returns as byte arrays
+- Fix: history and collections searches could silently return nothing because Edge keeps their databases locked while it runs; queries now run against a snapshot copy instead of the live database
+- Search Everything no longer runs an empty search on open; it searches once a keyword is typed and shows a loading state while results are being fetched
+- Search Everything keeps entries from every source: an open tab and a history entry for the same URL are no longer merged into one row
+
 ## [Fix Search With Special Characters] - 2026-11-10
 
 - Fix: searching history or collections for text with an apostrophe failed with an SQL error

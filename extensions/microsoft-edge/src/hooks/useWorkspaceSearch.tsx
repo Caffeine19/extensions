@@ -24,26 +24,33 @@ const getWorkspaces = async (profile?: string): Promise<Workspace[]> => {
   return cache.workspaces;
 };
 
-export function useWorkspaceSearch(): SearchResult<Workspace> {
+export function useWorkspaceSearch(profileOverride?: string, enabled = true): SearchResult<Workspace> {
   const [data, setData] = useState<Workspace[]>([]);
   const [isLoading, setIsLoading] = useState<boolean>(true);
-  const [profile, setProfile] = useState<string>();
+  const [profileState, setProfileState] = useState<string>();
   const [errorView, setErrorView] = useState<React.ReactNode>();
 
-  const revalidate = useCallback(
-    (profileId: string) => {
-      setProfile(profileId);
-    },
-    [profile],
-  );
+  const profile = profileOverride ?? profileState;
+
+  const revalidate = useCallback((profileId: string) => {
+    setProfileState(profileId);
+  }, []);
 
   useEffect(() => {
+    if (!enabled) {
+      setIsLoading(false);
+      return;
+    }
+    setIsLoading(true);
+    let cancelled = false;
     getWorkspaces(profile)
       .then((workspaces) => {
+        if (cancelled) return;
         setData(workspaces);
         setIsLoading(false);
       })
       .catch((e) => {
+        if (cancelled) return;
         if (e.message === geNotInstalledMessage()) {
           setErrorView(<NotInstalledError />);
         } else if (e.message === getNoWorkspacesMessage()) {
@@ -53,7 +60,10 @@ export function useWorkspaceSearch(): SearchResult<Workspace> {
         }
         setIsLoading(false);
       });
-  }, [profile]);
+    return () => {
+      cancelled = true;
+    };
+  }, [profile, enabled]);
 
   return {
     data,

@@ -14,6 +14,13 @@
   "license": "MIT",
   "commands": [
     {
+      "name": "search",
+      "title": "Search Everything",
+      "subtitle": "Microsoft Edge",
+      "description": "Search open tabs, bookmarks, history, collections and workspaces in one ranked list, with a web search fallback.",
+      "mode": "view"
+    },
+    {
       "name": "search-bookmarks",
       "title": "Search Bookmarks",
       "subtitle": "Microsoft Edge",

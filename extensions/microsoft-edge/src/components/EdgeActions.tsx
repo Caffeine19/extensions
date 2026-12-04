@@ -1,5 +1,5 @@
-import { ReactElement } from "react";
-import { Action, ActionPanel, closeMainWindow, getPreferenceValues, Icon, showToast, Toast } from "@raycast/api";
+import { ReactElement, ReactNode } from "react";
+import { Action, ActionPanel, closeMainWindow, getPreferenceValues, showToast, Toast } from "@raycast/api";
 import { openNewTab, setActiveTab } from "../actions";
 import { Preferences, SettingsProfileOpenBehaviour, Tab, Workspace } from "../types/interfaces";
 import { useCachedState } from "@raycast/utils";
@@ -12,6 +12,21 @@ export class EdgeActions {
   public static TabList = TabListItemActions;
   public static TabHistory = HistoryItemActions;
   public static Workspace = WorkspaceItemActions;
+  public static SearchWeb = SearchWebAction;
+}
+
+// Pass as `children` to the action panels below, which render extra actions in
+// second position so Raycast assigns ⌘⏎ to it.
+function SearchWebAction({ query }: { query: string }): ReactElement {
+  const { openTabInProfile } = getPreferenceValues<Preferences>();
+  const [profileCurrent] = useCachedState(getCurrentProfileCacheKey(), DEFAULT_PROFILE_ID);
+
+  return (
+    <Action
+      title={`Search Web for "${query}"`}
+      onAction={() => openNewTab({ query, profileCurrent, openTabInProfile })}
+    />
+  );
 }
 
 function NewTabActions({ query }: { query?: string }): ReactElement {
@@ -28,10 +43,11 @@ function NewTabActions({ query }: { query?: string }): ReactElement {
   );
 }
 
-function TabListItemActions({ tab }: { tab: Tab }) {
+function TabListItemActions({ tab, children }: { tab: Tab; children?: ReactNode }) {
   return (
     <ActionPanel title={tab.title}>
       <GoToTab tab={tab} />
+      {children}
       <Action.CopyToClipboard title="Copy URL" content={tab.url} />
     </ActionPanel>
   );
@@ -41,10 +57,12 @@ function HistoryItemActions({
   title,
   url,
   profile: profileOriginal,
+  children,
 }: {
   title: string;
   url: string;
   profile: string;
+  children?: ReactNode;
 }): ReactElement {
   const { openTabInProfile } = getPreferenceValues<Preferences>();
   const [profileCurrent] = useCachedState(getCurrentProfileCacheKey(), DEFAULT_PROFILE_ID);
@@ -52,6 +70,7 @@ function HistoryItemActions({
   return (
     <ActionPanel title={title}>
       <Action onAction={() => openNewTab({ url, profileOriginal, profileCurrent, openTabInProfile })} title={"Open"} />
+      {children}
       <ActionPanel.Section title={"Open in profile"}>
         <Action
           onAction={() =>
@@ -81,7 +100,15 @@ function HistoryItemActions({
   );
 }
 
-function WorkspaceItemActions({ workspace, profile }: { workspace: Workspace; profile: string }) {
+function WorkspaceItemActions({
+  workspace,
+  profile,
+  children,
+}: {
+  workspace: Workspace;
+  profile: string;
+  children?: ReactNode;
+}) {
   const launchWorkspace = async (profile: string, workspace: Workspace) => {
     const command = `"${getAppExecutablePath()}" --profile-directory="${profile}" --launch-workspace="${workspace.id}"`;
 
@@ -105,7 +132,8 @@ function WorkspaceItemActions({ workspace, profile }: { workspace: Workspace; pr
 
   return (
     <ActionPanel>
-      <Action icon={Icon.Compass} title="Open" onAction={() => launchWorkspace(profile, workspace)} />
+      <Action title="Open" onAction={() => launchWorkspace(profile, workspace)} />
+      {children}
       <Action.CopyToClipboard
         content={workspace.connectionUrl}
         title="Copy Share Link"
@@ -121,5 +149,5 @@ function GoToTab(props: { tab: Tab }) {
     await closeMainWindow();
   }
 
-  return <Action title="Open Tab" icon={{ source: Icon.Eye }} onAction={handleAction} />;
+  return <Action title="Open Tab" onAction={handleAction} />;
 }

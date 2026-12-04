@@ -1,7 +1,7 @@
 import { promises, existsSync } from "fs";
 import { BookmarkDirectory, HistoryEntry, RawBookmarks, SearchResult } from "../types/interfaces";
 import { getBookmarksFilePath } from "../utils/pathUtils";
-import { ReactNode, useCallback, useEffect, useState } from "react";
+import { ReactNode, useCallback, useEffect, useMemo, useState } from "react";
 import { NoBookmarksError, NotInstalledError, UnknownError } from "../components";
 import { geNotInstalledMessage, getNoBookmarksMessage } from "../utils/messageUtils";
 import { validateAppIsInstalled } from "../actions";
@@ -47,26 +47,38 @@ const getBookmarks = async (profile?: string): Promise<HistoryEntry[]> => {
   return extractBookmarks(JSON.parse(fileBuffer));
 };
 
-export function useBookmarkSearch(query?: string): SearchResult<HistoryEntry> {
-  const [data, setData] = useState<HistoryEntry[]>([]);
+export function useBookmarkSearch(
+  query?: string,
+  profileOverride?: string,
+  enabled = true,
+): SearchResult<HistoryEntry> {
+  const [bookmarks, setBookmarks] = useState<HistoryEntry[]>([]);
   const [isLoading, setIsLoading] = useState<boolean>(true);
-  const [profile, setProfile] = useState<string>();
+  const [profileState, setProfileState] = useState<string>();
   const [errorView, setErrorView] = useState<ReactNode>();
 
-  const revalidate = useCallback(
-    (profileId: string) => {
-      setProfile(profileId);
-    },
-    [profile],
-  );
+  const profile = profileOverride ?? profileState;
 
+  const revalidate = useCallback((profileId: string) => {
+    setProfileState(profileId);
+  }, []);
+
+  // Parse the bookmarks file once per profile; per-query filtering happens in memory
   useEffect(() => {
+    if (!enabled) {
+      setIsLoading(false);
+      return;
+    }
+    setIsLoading(true);
+    let cancelled = false;
     getBookmarks(profile)
-      .then((bookmarks) => {
-        setData(bookmarks.filter((bookmark) => bookmark.title.toLowerCase().includes(query?.toLowerCase() || "")));
+      .then((entries) => {
+        if (cancelled) return;
+        setBookmarks(entries);
         setIsLoading(false);
       })
       .catch((e) => {
+        if (cancelled) return;
         if (e.message === geNotInstalledMessage()) {
           setErrorView(<NotInstalledError />);
         } else if (e.message === getNoBookmarksMessage()) {
@@ -76,7 +88,15 @@ export function useBookmarkSearch(query?: string): SearchResult<HistoryEntry> {
         }
         setIsLoading(false);
       });
-  }, [profile, query]);
+    return () => {
+      cancelled = true;
+    };
+  }, [profile, enabled]);
+
+  const data = useMemo(
+    () => bookmarks.filter((bookmark) => bookmark.title.toLowerCase().includes(query?.toLowerCase() || "")),
+    [bookmarks, query],
+  );
 
   return { errorView, isLoading, data, revalidate };
 }

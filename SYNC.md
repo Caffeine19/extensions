@@ -46,6 +46,10 @@ deno run --allow-read --allow-run setup/setup.ts
 git worktree add ../ExtensionsModsWorktrees/apple-photos-list-detail apl-list-detail
 
 # 5. 删除 Raycast 里指向旧 ForkedExtensions 路径的 dev 扩展，避免重复条目
+
+# 6. VS Code 安装 Deno 扩展（denoland.vscode-deno）——setup.ts 才有类型提示；
+#    .vscode/settings.json 已随仓库共享（git.autofetch 关闭 + deno.enablePaths 只接管 setup/），
+#    改它时注意：.vscode 被 .gitignore 忽略，新文件需 git add -f
 ```
 
 ## 日常双端工作流

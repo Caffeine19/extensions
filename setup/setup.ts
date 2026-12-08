@@ -5,7 +5,8 @@
 // Requires: deno (runs this script) and node/npm (install & register).
 // Lives in setup/: a cone-mode sparse clone only checks out root files, so a fresh clone
 // needs `git sparse-checkout add setup` once before this script can run. Every run keeps
-// `setup` in the sparse-checkout list so the script stays visible.
+// `setup` and `.vscode` in the sparse-checkout list so the script and the shared VS Code
+// settings stay visible.
 //
 // Usage:
 //   git clone --sparse -b my-mods-v2 https://github.com/Caffeine19/extensions ExtensionsMods
@@ -13,6 +14,7 @@
 //   git sparse-checkout add setup
 //   deno run --allow-read --allow-run setup/setup.ts             # full bootstrap
 //   deno run --allow-read --allow-run setup/setup.ts --dry-run   # preview, no side effects
+// deno-lint-ignore no-unversioned-import
 import { parse } from "jsr:@std/yaml";
 
 const MANIFEST = "setup/extensions.yaml";
@@ -28,7 +30,9 @@ function fail(message: string): never {
 
 async function run(cmd: string[], opts: { cwd?: string } = {}): Promise<void> {
   if (dryRun) {
-    console.log(`[dry-run] ${cmd.join(" ")}${opts.cwd ? `  (in ${opts.cwd})` : ""}`);
+    console.log(
+      `[dry-run] ${cmd.join(" ")}${opts.cwd ? `  (in ${opts.cwd})` : ""}`,
+    );
     return;
   }
   let code: number;
@@ -40,7 +44,9 @@ async function run(cmd: string[], opts: { cwd?: string } = {}): Promise<void> {
       stderr: "inherit",
     }).spawn().status);
   } catch (error) {
-    if (error instanceof Deno.errors.NotFound) fail(`command not found: ${cmd[0]}`);
+    if (error instanceof Deno.errors.NotFound) {
+      fail(`command not found: ${cmd[0]}`);
+    }
     throw error;
   }
   if (code !== 0) fail(`command failed (exit ${code}): ${cmd.join(" ")}`);
@@ -48,7 +54,11 @@ async function run(cmd: string[], opts: { cwd?: string } = {}): Promise<void> {
 
 async function commandExists(cmd: string): Promise<boolean> {
   try {
-    await new Deno.Command(cmd, { args: ["--version"], stdout: "null", stderr: "null" }).output();
+    await new Deno.Command(cmd, {
+      args: ["--version"],
+      stdout: "null",
+      stderr: "null",
+    }).output();
     return true;
   } catch {
     return false;
@@ -59,7 +69,9 @@ async function commandExists(cmd: string): Promise<boolean> {
 // The process group (detached spawn) is signalled so Raycast's dev server stops too.
 async function runDev(cwd: string): Promise<void> {
   if (dryRun) {
-    console.log(`[dry-run] npm run dev  (in ${cwd}, timeout ${DEV_TIMEOUT_MS / 1000}s)`);
+    console.log(
+      `[dry-run] npm run dev  (in ${cwd}, timeout ${DEV_TIMEOUT_MS / 1000}s)`,
+    );
     return;
   }
   const child = new Deno.Command("npm", {
@@ -91,7 +103,9 @@ async function runDev(cwd: string): Promise<void> {
     await child.status;
     return;
   }
-  if (result.code !== 0) console.warn(`warning: npm run dev exited with ${result.code} in ${cwd}`);
+  if (result.code !== 0) {
+    console.warn(`warning: npm run dev exited with ${result.code} in ${cwd}`);
+  }
 }
 
 function readManifest(): string {
@@ -103,12 +117,17 @@ function readManifest(): string {
 }
 
 async function main(): Promise<void> {
-  const scriptDir = import.meta.dirname ?? fail("cannot determine the script directory");
+  const scriptDir = import.meta.dirname ??
+    fail("cannot determine the script directory");
   Deno.chdir(`${scriptDir}/..`); // repo root: git and extensions/ paths are relative to it
 
   const doc = parse(readManifest()) as { extensions?: unknown } | null;
   const list = doc?.extensions;
-  if (!Array.isArray(list) || list.length === 0 || list.some((n) => typeof n !== "string")) {
+  if (
+    !Array.isArray(list) ||
+    list.length === 0 ||
+    list.some((n) => typeof n !== "string")
+  ) {
     fail(`${MANIFEST} must contain a non-empty "extensions" list`);
   }
   const extensions = (list as string[]).map((name) => `extensions/${name}`);
@@ -121,19 +140,34 @@ async function main(): Promise<void> {
   // 1. Switch to the working branch (the clone may have landed on main)
   await run(["git", "checkout", BRANCH]);
 
-  // 2. Apply the manifest to sparse-checkout: the setup dir itself (so this script stays
-  //    visible) + the listed extension directories; root files are always included
-  await run(["git", "sparse-checkout", "set", "setup", ...extensions]);
+  // 2. Apply the manifest to sparse-checkout: keep setup/ and .vscode visible (they hold
+  //    this script and the shared VS Code settings) + the listed extension directories;
+  //    root files are always included
+  await run([
+    "git",
+    "sparse-checkout",
+    "set",
+    "setup",
+    ".vscode",
+    ...extensions,
+  ]);
 
   // 3. Add the upstream remote (used to sync from raycast/extensions)
   const hasUpstream = await new Deno.Command("git", {
     args: ["remote", "get-url", "upstream"],
     stdout: "null",
     stderr: "null",
-  }).output().then((o) => o.code === 0).catch(() => false);
-  if (!hasUpstream) await run(["git", "remote", "add", "upstream", UPSTREAM_URL]);
+  })
+    .output()
+    .then((o) => o.code === 0)
+    .catch(() => false);
+  if (!hasUpstream) {
+    await run(["git", "remote", "add", "upstream", UPSTREAM_URL]);
+  }
 
-  console.log("Note: the engines field in each package.json may require a specific Node version; check it before installing.");
+  console.log(
+    "Note: the engines field in each package.json may require a specific Node version; check it before installing.",
+  );
   console.log();
 
   // 4. Install dependencies and register each extension into Raycast

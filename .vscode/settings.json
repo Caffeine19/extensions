@@ -1,0 +1,6 @@
+{
+  "git.autofetch": false,
+
+  "deno.enablePaths": ["./setup"],
+  "deno.enable": true
+}

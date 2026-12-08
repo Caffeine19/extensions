@@ -250,37 +250,57 @@ async function getDownloadsInOrderAsync(
   const maximumCandidates = limit === undefined ? undefined : offset + limit;
   const candidates: Download[] = [];
 
-  const dir = await opendir(folderPath);
-  for await (const entry of dir) {
-    if (!showHiddenFiles && entry.name.startsWith(".")) {
-      continue;
-    }
-
-    const path = join(folderPath, entry.name);
-    try {
-      const stats = await stat(path);
-      const isDirectory = stats.isDirectory();
-      const download: Download = {
-        file: entry.name,
-        path,
-        relativeFolderPath: relative(rootFolderPath, folderPath),
-        size: isDirectory ? 0 : stats.size,
-        isDirectory,
-        lastModifiedAt: stats.mtime,
-        createdAt: stats.ctime,
-        addedAt: stats.atime,
-        birthAt: stats.birthtime,
-      };
-
-      const insertionIndex = candidates.findIndex((candidate) => compareDownloads(download, candidate, order) < 0);
-      candidates.splice(insertionIndex === -1 ? candidates.length : insertionIndex, 0, download);
-      if (maximumCandidates !== undefined && candidates.length > maximumCandidates) {
-        candidates.pop();
-      }
-    } catch (error) {
-      console.warn(`Skipping '${path}' because it could not be stat'd:`, error);
+  function insert(download: Download) {
+    const insertionIndex = candidates.findIndex((candidate) => compareDownloads(download, candidate, order) < 0);
+    candidates.splice(insertionIndex === -1 ? candidates.length : insertionIndex, 0, download);
+    if (maximumCandidates !== undefined && candidates.length > maximumCandidates) {
+      candidates.pop();
     }
   }
+
+  async function visitAsync(folderPath: string, remainingDepth: number): Promise<void> {
+    let dir;
+    try {
+      dir = await opendir(folderPath);
+    } catch (error) {
+      console.warn(`Skipping directory '${folderPath}' because it could not be opened:`, error);
+      return;
+    }
+
+    for await (const entry of dir) {
+      if (!showHiddenFiles && entry.name.startsWith(".")) {
+        continue;
+      }
+
+      const path = join(folderPath, entry.name);
+      try {
+        const stats = await stat(path);
+        const isDirectory = stats.isDirectory();
+        const download: Download = {
+          file: entry.name,
+          path,
+          relativeFolderPath: relative(rootFolderPath, folderPath),
+          size: isDirectory ? 0 : stats.size,
+          isDirectory,
+          lastModifiedAt: stats.mtime,
+          createdAt: stats.ctime,
+          addedAt: stats.atime,
+          birthAt: stats.birthtime,
+        };
+
+        insert(download);
+
+        // entry.isDirectory() is lstat-based, so symlinked folders are never recursed into
+        if (remainingDepth > 0 && entry.isDirectory()) {
+          await visitAsync(path, remainingDepth - 1);
+        }
+      } catch (error) {
+        console.warn(`Skipping '${path}' because it could not be stat'd:`, error);
+      }
+    }
+  }
+
+  await visitAsync(folderPath, maxDepth);
 
   const page = limit === undefined ? candidates : candidates.slice(offset, offset + limit);
   return Promise.all(

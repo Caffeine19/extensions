@@ -1,0 +1,21 @@
+# Sparse-checkout manifest — the single source of truth for both Macs.
+# Add or remove bare extension names (no extensions/ prefix), then push;
+# after git pull on the other Mac, re-run: deno run --allow-read --allow-run setup/setup.ts
+extensions:
+  - amphetamine
+  - apple-photos
+  - cling
+  - defbro
+  - downloads-manager
+  - easy-new-file
+  - hammerspoon
+  - imessage-2fa
+  - microsoft-edge
+  - notion
+  - obsidian
+  - open-with-app
+  - shottr
+  - spotify-player
+  - surge
+  - text-shortcuts
+  - visual-studio-code-recent-projects

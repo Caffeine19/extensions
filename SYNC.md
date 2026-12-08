@@ -11,7 +11,7 @@
 | `ForkedExtensions/`                            | **冻结备份**（迁移前的 15 个独立 fork，含全部历史；不要再改） |
 | `ForkedExtensions-backup-2026-10-03.tar.gz`    | 迁移前的全量 tar 备份（752MB）                                |
 | `ForkPatches/`                                | 迁移用的 patch 存档（审计用，可删）                           |
-| `extensions.manifest` + `setup-mac.sh`        | sparse-checkout 扩展清单（唯一事实来源）+ 新 Mac 一键初始化脚本 |
+| `setup/`（`setup.ts` + `extensions.yaml`）    | sparse-checkout 扩展清单（裸名 YAML 列表，唯一事实来源）+ 新 Mac 一键初始化脚本（deno run） |
 
 ## 分支说明
 
@@ -33,11 +33,14 @@ cd /Volumes/Dev/Code/raycast   # 或任意目录，保持兄弟布局
 git clone --sparse -b my-mods-v2 https://github.com/Caffeine19/extensions ExtensionsMods
 cd ExtensionsMods
 
-# 3. 一键初始化：checkout my-mods-v2 → 按 extensions.manifest 设置 sparse-checkout →
-#    补 upstream remote → 逐个 npm install 并 timeout 15 npm run dev 注册进 Raycast
-./setup-mac.sh
-# npm run dev 启动后会把扩展导入 Raycast，几秒后超时退出即可；导入是持久的。
-# 脚本可重复执行；装依赖前确认 Node 版本满足各扩展 package.json 的 engines。
+# 3. 一键初始化：先检出 setup/ 子目录（cone 模式 sparse clone 默认不含子目录），
+#    再用 deno 运行：checkout my-mods-v2 → 按 setup/extensions.yaml 设置 sparse-checkout
+#    → 补 upstream remote → 逐个 npm install 并 npm run dev 注册进 Raycast（15 秒后自动超时退出）
+git sparse-checkout add setup
+deno run --allow-read --allow-run setup/setup.ts
+# 加 --dry-run 可预览将执行的命令而不产生任何副作用。
+# 脚本依赖 deno（运行 setup.ts）与 node/npm（装依赖），可重复执行；
+# 装依赖前确认 Node 版本满足各扩展 package.json 的 engines。
 
 # 4. apple-photos list-detail 变体（可选，与 Mac A 相同布局）
 git worktree add ../ExtensionsModsWorktrees/apple-photos-list-detail apl-list-detail
@@ -60,7 +63,7 @@ git worktree add ../ExtensionsModsWorktrees/apple-photos-list-detail apl-list-de
 git fetch upstream
 git merge upstream/main        # 在 my-mods 上
 git sparse-checkout add extensions/<扩展名>   # 关键：不加则目录不会检出到本地
-echo "extensions/<扩展名>" >> extensions.manifest   # 同步清单，另一台 Mac 靠它检出
+# 同步清单：在 setup/extensions.yaml 的 extensions 列表里加一项 "- <扩展名>"（裸名，不带 extensions/ 前缀）
 cd extensions/<扩展名> && npm install
 timeout 15 npm run dev || true # 注册进 Raycast，几秒后 Ctrl-C
 # 开发改动 → commit + push，之后进入日常同步循环
@@ -69,7 +72,7 @@ timeout 15 npm run dev || true # 注册进 Raycast，几秒后 Ctrl-C
 ### 情况 2：上游没有，从零新建
 
 1. Raycast 里新建扩展模板（或 `npx init-raycast` 脚手架），或手写 `package.json` + `src/`
-2. 目录放到 `extensions/<扩展名>/`，写入 `extensions.manifest` 并执行 `git sparse-checkout add extensions/<扩展名>`
+2. 目录放到 `extensions/<扩展名>/`，把裸名写进 `setup/extensions.yaml` 并执行 `git sparse-checkout add extensions/<扩展名>`
 3. `git add` + commit（作为新扩展提交）+ push
 4. `cd extensions/<扩展名> && npm install && npm run dev` 注册测试
 
@@ -80,8 +83,8 @@ git worktree add ../ExtensionsModsWorktrees/<名字> <分支名>
 # 在 worktree 里改，push 后按需合回 my-mods（同 apple-photos 变体）
 ```
 
-> 新增/删除扩展后，同步更新根目录 `extensions.manifest`（sparse-checkout 清单的唯一事实来源）。
-> 另一台 Mac `git pull` 后重跑 `./setup-mac.sh`（或手动 `git sparse-checkout add/remove extensions/<扩展名>`），
+> 新增/删除扩展后，同步更新 `setup/extensions.yaml`（sparse-checkout 清单的唯一事实来源，裸名 YAML 列表）。
+> 另一台 Mac `git pull` 后重跑 `deno run --allow-read --allow-run setup/setup.ts`（或手动 `git sparse-checkout add/remove extensions/<扩展名>`），
 > 否则文件不会出现在工作目录。
 
 ## 更新上游（raycast/extensions）

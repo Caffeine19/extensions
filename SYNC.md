@@ -100,6 +100,33 @@ npm install               # 每个受影响的扩展目录
 git push
 ```
 
+## 向上游贡献改动（开 PR 到 raycast/extensions）
+
+个人改动默认只留在 `my-mods-v2`（日常 `npm run dev` 使用）。**不能在 `my-mods-v2` 上直接跑
+`npm run publish`**——它会把 17 个扩展的全部个人改动带进 PR。只有值得上游的改动才抽成独立分支：
+
+```bash
+git fetch upstream
+git checkout -b pr/<扩展名> upstream/main        # 从上游最新开干净分支
+git checkout my-mods-v2 -- extensions/<扩展名>   # 只带入该扩展的改动（已进暂存区）
+
+# 同一扩展目录内准备：package.json 升版本号、CHANGELOG.md 加 "## {PR_MERGE_DATE}" 条目、
+# package.json contributors 加自己（Raycast 官方贡献要求）
+cd extensions/<扩展名>
+npm install && npm run lint && npm run build     # 验证必须全过
+
+git commit -m ":sparkles: <改动描述>"
+git push -u origin pr/<扩展名>
+gh pr create --repo raycast/extensions --base main --head Caffeine19:pr/<扩展名>
+```
+
+- 也可在该扩展目录跑 `npm run publish`（= `npx @raycast/api@latest publish`，需 GitHub 授权），
+  会自动向 raycast/extensions 开 PR 并 squash 提交；效果同 `gh pr create`，已登录 `gh` 时后者更可控
+- 旧流程「Raycast 里 `Fork Extension` → 改代码 → `npm run publish`」属于单扩展独立 fork 仓库，
+  不适用于本多扩展 monorepo
+- 纯个人偏好、不适合上游的改动不开 PR，留在 `my-mods-v2`
+- PR 合并后回 `my-mods-v2` 执行 `git fetch upstream && git merge upstream/main` 同步（见上一节）
+
 ## 防膨胀：partial clone 懒加载与 GUI 自动 fetch（2026-11-22 事故）
 
 本仓库是 `--filter=blob:none` 的 partial clone：本地只有提交和目录树，文件内容（blob）按需从

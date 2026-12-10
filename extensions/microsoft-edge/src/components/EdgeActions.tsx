@@ -13,6 +13,7 @@ export class EdgeActions {
   public static TabHistory = HistoryItemActions;
   public static Workspace = WorkspaceItemActions;
   public static SearchWeb = SearchWebAction;
+  public static OpenUrl = OpenUrlAction;
 }
 
 // Pass as `children` to the action panels below, which render extra actions in
@@ -27,6 +28,13 @@ function SearchWebAction({ query }: { query: string }): ReactElement {
       onAction={() => openNewTab({ query, profileCurrent, openTabInProfile })}
     />
   );
+}
+
+function OpenUrlAction({ url, title = "Visit" }: { url: string; title?: string }): ReactElement {
+  const { openTabInProfile } = getPreferenceValues<Preferences>();
+  const [profileCurrent] = useCachedState(getCurrentProfileCacheKey(), DEFAULT_PROFILE_ID);
+
+  return <Action title={title} onAction={() => openNewTab({ url, profileCurrent, openTabInProfile })} />;
 }
 
 function NewTabActions({ query }: { query?: string }): ReactElement {

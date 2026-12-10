@@ -8,7 +8,8 @@
 - Fix: collections search crashed with a JSON parse error because Edge stores item sources as blobs, which the SQLite reader returns as byte arrays
 - Fix: history and collections searches could silently return nothing because Edge keeps their databases locked while it runs; queries now run against a snapshot copy instead of the live database
 - Search Everything no longer runs an empty search on open; it searches once a keyword is typed and shows a loading state while results are being fetched
-- Search Everything keeps entries from every source: an open tab and a history entry for the same URL are no longer merged into one row
+- Search Everything merges tab, bookmark and history entries sharing a URL into one row carrying every matching source tag
+- Search Everything recognizes URL-like input (like browser command bars do) and pins a "— Visit" row at the top, so a pasted URL opens with Enter
 
 ## [Fix Search With Special Characters] - 2026-11-10
 

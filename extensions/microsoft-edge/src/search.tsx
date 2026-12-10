@@ -6,18 +6,17 @@ import { EdgeActions } from "./components";
 import EdgeProfileDropDown from "./components/EdgeProfileDropdown";
 import { DEFAULT_PROFILE_ID } from "./constants";
 import { getCurrentProfileCacheKey } from "./utils/appUtils";
+import { getVisitUrl } from "./utils/urlUtils";
 
-const SOURCE_TAGS: Record<AggregateSource, { label: string; color: Color }> = {
-  tab: { label: "Tab", color: Color.Green },
-  bookmark: { label: "Bookmark", color: Color.Blue },
-  history: { label: "History", color: Color.Orange },
-  collection: { label: "Collection", color: Color.Purple },
-  workspace: { label: "Workspace", color: Color.Magenta },
+const SOURCE_TAGS: Record<AggregateSource, { value: string; color: Color }> = {
+  tab: { value: "Tab", color: Color.Green },
+  bookmark: { value: "Bookmark", color: Color.Blue },
+  history: { value: "History", color: Color.Orange },
+  collection: { value: "Collection", color: Color.Purple },
+  workspace: { value: "Workspace", color: Color.Magenta },
 };
 
 function AggregateListItem({ item, profile, query }: { item: AggregateItem; profile: string; query: string }) {
-  const { label, color } = SOURCE_TAGS[item.source];
-
   let actions;
   if (item.tab) {
     actions = (
@@ -45,7 +44,7 @@ function AggregateListItem({ item, profile, query }: { item: AggregateItem; prof
       title={item.title}
       subtitle={item.url}
       icon={getFavicon(item.url)}
-      accessories={[{ tag: { value: label, color } }]}
+      accessories={item.sources.map((source) => ({ tag: SOURCE_TAGS[source] }))}
       actions={actions}
     />
   );
@@ -61,6 +60,7 @@ export default function Command(): ReactElement {
   }
 
   const hasQuery = !!searchText?.trim();
+  const visit = hasQuery ? getVisitUrl(searchText ?? "") : undefined;
 
   return (
     <List
@@ -76,9 +76,9 @@ export default function Command(): ReactElement {
           description="Type to search your open tabs, bookmarks, history, collections and workspaces."
           icon={Icon.MagnifyingGlass}
         />
-      ) : isLoading && !data?.length ? (
+      ) : isLoading && !data?.length && !visit ? (
         <List.Item id="searching" title="Searching…" icon={Icon.MagnifyingGlass} />
-      ) : !data?.length ? (
+      ) : !data?.length && !visit ? (
         <List.EmptyView
           title={`No results for "${searchText}"`}
           icon={Icon.MagnifyingGlass}
@@ -89,9 +89,29 @@ export default function Command(): ReactElement {
           }
         />
       ) : null}
-      {data?.map((item) => (
-        <AggregateListItem key={item.key} item={item} profile={profile} query={searchText ?? ""} />
-      ))}
+      {visit ? (
+        <List.Section>
+          <List.Item
+            id="visit-url"
+            title={visit.display}
+            subtitle="go visit"
+            icon={Icon.Globe}
+            actions={
+              <ActionPanel>
+                <EdgeActions.OpenUrl url={visit.href} />
+                <EdgeActions.SearchWeb query={searchText ?? ""} />
+              </ActionPanel>
+            }
+          />
+        </List.Section>
+      ) : null}
+      {data?.length ? (
+        <List.Section title="Results">
+          {data.map((item) => (
+            <AggregateListItem key={item.key} item={item} profile={profile} query={searchText ?? ""} />
+          ))}
+        </List.Section>
+      ) : null}
     </List>
   );
 }

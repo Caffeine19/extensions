@@ -1,5 +1,14 @@
 # Spark Changelog
 
+## [1.4.5] - 2026-12-10
+
+- New Find Verification Code command: pastes or copies the code from an email that arrived in the last 10 minutes without opening a window, and opens Pick Verification Code only when there are several
+- Choose whether the code is pasted into the frontmost app or copied to the clipboard in the extension's preferences
+
+## [1.4.4] - 2026-11-23
+
+- Open in Spark opens the selected email, draft, or meeting on Windows, not just Spark's window
+
 ## [1.4.3] - 2026-11-21
 
 - Raycast AI sends, schedules, and unschedules drafts, sets their follow-up reminders, and deletes several drafts at once

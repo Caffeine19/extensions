@@ -10,7 +10,17 @@ import { setSpotifyClient } from "./helpers/withSpotifyClient";
 
 export default async function Command() {
   const toast = await showToast({ style: Toast.Style.Loading, title: "Toggling playback..." });
+  try {
+    toast.style = Toast.Style.Success;
+    toast.title = await togglePlayback();
+  } catch (err) {
+    toast.style = Toast.Style.Failure;
+    toast.title = getErrorMessage(err);
+  }
+}
 
+/** Playback only: widgets must not show a HUD, which dismisses the launcher. */
+export async function togglePlayback(): Promise<"Paused" | "Playing"> {
   // Try AppleScript first (free, no API call)
   const isSpotifyInstalled = await checkSpotifyApp();
 
@@ -20,14 +30,10 @@ export default async function Command() {
 
       if (appData?.state === "PLAYING") {
         await runSpotifyScript(SpotifyScriptType.Pause);
-        toast.style = Toast.Style.Success;
-        toast.title = "Paused";
-        return;
+        return "Paused";
       } else if (appData?.state === "PAUSED" || appData?.state === "NOT_PLAYING") {
         await runSpotifyScript(SpotifyScriptType.Play);
-        toast.style = Toast.Style.Success;
-        toast.title = "Playing";
-        return;
+        return "Playing";
       }
       // If NOT_RUNNING or undefined, fall through to Web API
     } catch {
@@ -42,24 +48,10 @@ export default async function Command() {
   const isPlaying = playbackStateData?.is_playing;
 
   if (isPlaying) {
-    try {
-      await pause();
-      toast.style = Toast.Style.Success;
-      toast.title = "Paused";
-    } catch (err) {
-      const message = getErrorMessage(err);
-      toast.style = Toast.Style.Failure;
-      toast.title = message;
-    }
+    await pause();
+    return "Paused";
   } else {
-    try {
-      await play();
-      toast.style = Toast.Style.Success;
-      toast.title = "Playing";
-    } catch (err) {
-      const message = getErrorMessage(err);
-      toast.style = Toast.Style.Failure;
-      toast.title = message;
-    }
+    await play();
+    return "Playing";
   }
 }

@@ -93,9 +93,13 @@ git worktree add ../ExtensionsModsWorktrees/<名字> <分支名>
 
 ## 更新上游（raycast/extensions）
 
+> **定期同步已由 Copilot automation 接管**：每周五 10:00 自动 fetch + merge `upstream/main`
+> 到 `my-mods-v2`,受影响扩展构建全绿才 push,每次发邮件报告(冲突/构建失败会停住等人工)。
+> 下面的手动流程保留,冲突或构建失败后需要人工处理时使用。
+
 ```bash
 git fetch upstream
-git merge upstream/main   # 在 my-mods 上；冲突只出现在改过的扩展目录
+git merge upstream/main   # 在 my-mods-v2 上；冲突只出现在改过的扩展目录
 npm install               # 每个受影响的扩展目录
 git push
 ```
